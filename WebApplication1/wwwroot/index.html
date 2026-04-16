@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Gerenciador de Eventos</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Novo Evento</h1>
+        
+        <div class="form-group">
+            <input type="text" id="nome" placeholder="Nome do Evento">
+            <input type="datetime-local" id="dataInicio">
+            <input type="datetime-local" id="dataFim">
+            
+            <h3>Onde será?</h3>
+            <input type="text" id="localNome" placeholder="Nome do Local">
+            <input type="text" id="localEndereco" placeholder="Endereço">
+            <input type="number" id="localCapacidade" placeholder="Capacidade Máxima">
+
+            <h3>Palestra Inicial</h3>
+            <input type="text" id="palestraTitulo" placeholder="Título da Palestra">
+            
+            <button id="btnCadastrar" onclick="cadastrarEvento()">Criar Evento</button>
+            <div id="loader"></div>
+        </div>
+
+        <hr style="margin: 30px 0; border: 0; border-top: 1px solid #e2e8f0;">
+        <h2>Eventos Ativos</h2>
+        <div id="listaEventos"></div>
+    </div>
+
+    <script>
+        const API_URL = '/api/Eventos';
+
+        function alternarLoader(visivel) {
+            document.getElementById('loader').style.display = visivel ? 'block' : 'none';
+            document.getElementById('btnCadastrar').disabled = visivel;
+        }
+
+        async function cadastrarEvento() {
+            alternarLoader(true);
+
+            const eventoObj = {
+                Nome: document.getElementById('nome').value,
+                DataInicio: document.getElementById('dataInicio').value,
+                DataFim: document.getElementById('dataFim').value,
+                Local: {
+                    Nome: document.getElementById('localNome').value,
+                    Endereco: document.getElementById('localEndereco').value,
+                    CapacidadeMaxima: parseInt(document.getElementById('localCapacidade').value) || 0
+                },
+                Palestras: [{ Titulo: document.getElementById('palestraTitulo').value, Palestrante: null }],
+                Participantes: []
+            };
+
+            try {
+                const res = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(eventoObj)
+                });
+                if (res.ok) {
+                    document.querySelectorAll('input').forEach(i => i.value = '');
+                    listarEventos();
+                }
+            } catch (e) { console.error(e); }
+            finally { alternarLoader(false); }
+        }
+
+        async function listarEventos() {
+            const res = await fetch(API_URL);
+            const dados = await res.json();
+            const div = document.getElementById('listaEventos');
+            div.innerHTML = '';
+
+            if (!dados) return;
+
+            for (let id in dados) {
+                const ev = dados[id];
+                div.innerHTML += `
+                    <div class="evento-item">
+                        <div>
+                            <b>${ev.Nome || ev.nome}</b><br>
+                            <small>${ev.Local?.Nome || 'Local não definido'}</small>
+                        </div>
+                        <button class="btn-deletar" onclick="deletarEvento('${id}')">Deletar</button>
+                    </div>`;
+            }
+        }
+
+        async function deletarEvento(id) {
+            if(confirm("Excluir este evento permanentemente?")) {
+                await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+                listarEventos();
+            }
+        }
+
+        listarEventos();
+    </script>
+</body>
+</html>
